@@ -1,6 +1,7 @@
 # Blanket Run
 
 Winter Hacks 2026 project, built solo on AWS.
+
 Live demo: https://blanket-run-cxckr3.amplify.app
 
 ## Problem
