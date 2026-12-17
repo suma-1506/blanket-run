@@ -4,9 +4,123 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Blanket Run</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f4f6f8; margin: 0; color: #222; }
+    header { background: #1f4e79; color: #fff; padding: 20px; text-align: center; }
+    header p { margin: 6px 0 0; opacity: 0.9; }
+    main { max-width: 760px; margin: 20px auto; padding: 0 16px; }
+    .volunteer { background: #fff; padding: 14px; border-radius: 8px; margin-bottom: 16px; }
+    .volunteer input { padding: 8px; width: 240px; max-width: 100%; }
+    .card { background: #fff; border-radius: 8px; padding: 16px; margin-bottom: 12px;
+            display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .card h3 { margin: 0 0 4px; }
+    .tag { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 13px; }
+    .available { background: #d4edda; color: #155724; }
+    .claimed { background: #f8d7da; color: #721c24; }
+    button { background: #1f4e79; color: #fff; border: 0; padding: 10px 16px;
+             border-radius: 6px; cursor: pointer; }
+    button:disabled { background: #999; cursor: not-allowed; }
+    #message { margin: 12px 0; padding: 10px; border-radius: 6px; display: none; }
+    #message.ok { background: #d4edda; display: block; }
+    #message.err { background: #f8d7da; display: block; }
+  </style>
 </head>
 <body>
-  <h1>Blanket Run</h1>
-  <p>Coming soon.</p>
+  <header>
+    <h1>Blanket Run</h1>
+    <p>Find blanket bundles at collection points and claim one to deliver.</p>
+  </header>
+
+  <main>
+    <div class="volunteer">
+      <label for="volunteer">Your name: </label>
+      <input id="volunteer" placeholder="Enter your name">
+    </div>
+
+    <div id="message"></div>
+    <h2>Collection points</h2>
+    <div id="list">Loading...</div>
+  </main>
+
+  <script>
+    // Paste your Lambda Function URL between the quotes, keep the trailing slash
+    const API_URL = "https://kwp4peb26ekkocpt6jnreqvr7q0sryeo.lambda-url.ap-southeast-2.on.aws/";
+
+    const listEl = document.getElementById("list");
+    const msgEl = document.getElementById("message");
+
+    function showMessage(text, ok) {
+      msgEl.textContent = text;
+      msgEl.className = ok ? "ok" : "err";
+    }
+
+    async function loadBundles() {
+      try {
+        const res = await fetch(API_URL);
+        const bundles = await res.json();
+        listEl.textContent = "";
+        if (!bundles.length) {
+          listEl.textContent = "No bundles yet.";
+          return;
+        }
+        bundles.sort((a, b) => a.bundleId.localeCompare(b.bundleId));
+        bundles.forEach(renderBundle);
+      } catch (e) {
+        listEl.textContent = "Could not load bundles.";
+      }
+    }
+
+    function renderBundle(b) {
+      const card = document.createElement("div");
+      card.className = "card";
+
+      const info = document.createElement("div");
+      const title = document.createElement("h3");
+      title.textContent = b.collectionPoint;
+      const detail = document.createElement("div");
+      detail.textContent = "Bundle " + b.bundleId + " - " + b.quantity + " blankets ";
+      const tag = document.createElement("span");
+      tag.className = "tag " + b.status;
+      tag.textContent = b.status === "claimed" ? "Claimed by " + (b.claimedBy || "someone") : "Available";
+      detail.appendChild(tag);
+      info.appendChild(title);
+      info.appendChild(detail);
+
+      const btn = document.createElement("button");
+      btn.textContent = "Claim this bundle";
+      btn.disabled = b.status !== "available";
+      btn.addEventListener("click", () => claim(b.bundleId));
+
+      card.appendChild(info);
+      card.appendChild(btn);
+      listEl.appendChild(card);
+    }
+
+    async function claim(bundleId) {
+      const volunteer = document.getElementById("volunteer").value.trim();
+      if (!volunteer) {
+        showMessage("Please enter your name first.", false);
+        return;
+      }
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ bundleId, volunteer })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          showMessage("You claimed bundle " + bundleId + ". Thank you!", true);
+        } else {
+          showMessage(data.error || "Something went wrong.", false);
+        }
+      } catch (e) {
+        showMessage("Could not reach the server.", false);
+      }
+      loadBundles();
+    }
+
+    loadBundles();
+  </script>
 </body>
 </html>
