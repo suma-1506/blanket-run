@@ -17,6 +17,10 @@
     .tag { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 13px; }
     .available { background: #d4edda; color: #155724; }
     .claimed { background: #f8d7da; color: #721c24; }
+    .open { background: #fff3cd; color: #856404; }
+    .fulfilled { background: #d4edda; color: #155724; }
+    .need-card { border-left: 5px solid #e0a100; }
+    .summary { margin: 0 0 12px; color: #555; }
     button { background: #1f4e79; color: #fff; border: 0; padding: 10px 16px;
              border-radius: 6px; cursor: pointer; }
     button:disabled { background: #999; cursor: not-allowed; }
@@ -38,6 +42,11 @@
     </div>
 
     <div id="message"></div>
+
+    <h2>Shelter needs</h2>
+    <p class="summary" id="needs-summary"></p>
+    <div id="needs">Loading...</div>
+
     <h2>Collection points</h2>
     <div id="list">Loading...</div>
   </main>
@@ -47,6 +56,8 @@
     const API_URL = "https://kwp4peb26ekkocpt6jnreqvr7q0sryeo.lambda-url.ap-southeast-2.on.aws/";
 
     const listEl = document.getElementById("list");
+    const needsEl = document.getElementById("needs");
+    const needsSummaryEl = document.getElementById("needs-summary");
     const msgEl = document.getElementById("message");
 
     function showMessage(text, ok) {
@@ -96,6 +107,48 @@
       listEl.appendChild(card);
     }
 
+    async function loadNeeds() {
+      try {
+        const res = await fetch(API_URL + "?type=needs");
+        const needs = await res.json();
+        needsEl.textContent = "";
+        needsSummaryEl.textContent = "";
+        if (!needs.length) {
+          needsEl.textContent = "No shelter needs posted yet.";
+          return;
+        }
+        needs.sort((a, b) => a.needId.localeCompare(b.needId));
+        const openNeeds = needs.filter((n) => n.status === "open");
+        const totalOpen = openNeeds.reduce((sum, n) => sum + Number(n.quantity || 0), 0);
+        needsSummaryEl.textContent =
+          totalOpen + " blankets needed across " + openNeeds.length +
+          (openNeeds.length === 1 ? " shelter." : " shelters.");
+        needs.forEach(renderNeed);
+      } catch (e) {
+        needsEl.textContent = "Could not load shelter needs.";
+      }
+    }
+
+    function renderNeed(n) {
+      const card = document.createElement("div");
+      card.className = "card need-card";
+
+      const info = document.createElement("div");
+      const title = document.createElement("h3");
+      title.textContent = n.shelterName;
+      const detail = document.createElement("div");
+      detail.textContent = "Needs " + n.quantity + " " + n.item.toLowerCase() + " ";
+      const tag = document.createElement("span");
+      tag.className = "tag " + n.status;
+      tag.textContent = n.status === "open" ? "Open" : "Fulfilled";
+      detail.appendChild(tag);
+      info.appendChild(title);
+      info.appendChild(detail);
+
+      card.appendChild(info);
+      needsEl.appendChild(card);
+    }
+
     async function claim(bundleId) {
       const volunteer = document.getElementById("volunteer").value.trim();
       if (!volunteer) {
@@ -120,6 +173,7 @@
       loadBundles();
     }
 
+    loadNeeds();
     loadBundles();
   </script>
 </body>
