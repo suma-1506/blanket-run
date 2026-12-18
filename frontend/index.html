@@ -21,12 +21,19 @@
     .fulfilled { background: #d4edda; color: #155724; }
     .need-card { border-left: 5px solid #e0a100; }
     .summary { margin: 0 0 12px; color: #555; }
+    .post-need { background: #fff; border-radius: 8px; padding: 16px; margin-bottom: 12px; }
+    .post-need h3 { margin: 0 0 4px; }
+    .post-need p { margin: 0 0 12px; color: #555; font-size: 14px; }
+    .post-need .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .post-need input { padding: 8px; }
+    #need-shelter { flex: 1 1 220px; min-width: 0; }
+    #need-quantity { width: 110px; }
     button { background: #1f4e79; color: #fff; border: 0; padding: 10px 16px;
              border-radius: 6px; cursor: pointer; }
     button:disabled { background: #999; cursor: not-allowed; }
-    #message { margin: 12px 0; padding: 10px; border-radius: 6px; display: none; }
-    #message.ok { background: #d4edda; display: block; }
-    #message.err { background: #f8d7da; display: block; }
+    #message, #need-message { margin: 12px 0; padding: 10px; border-radius: 6px; display: none; }
+    #message.ok, #need-message.ok { background: #d4edda; display: block; }
+    #message.err, #need-message.err { background: #f8d7da; display: block; }
   </style>
 </head>
 <body>
@@ -47,6 +54,17 @@
     <p class="summary" id="needs-summary"></p>
     <div id="needs">Loading...</div>
 
+    <div class="post-need">
+      <h3>Post a need</h3>
+      <p>Shelters: tell volunteers how many blankets you need.</p>
+      <div class="row">
+        <input id="need-shelter" placeholder="Shelter name" maxlength="80">
+        <input id="need-quantity" type="number" min="1" max="1000" placeholder="Blankets">
+        <button id="need-btn">Post need</button>
+      </div>
+      <div id="need-message"></div>
+    </div>
+
     <h2>Collection points</h2>
     <div id="list">Loading...</div>
   </main>
@@ -59,10 +77,17 @@
     const needsEl = document.getElementById("needs");
     const needsSummaryEl = document.getElementById("needs-summary");
     const msgEl = document.getElementById("message");
+    const needMsgEl = document.getElementById("need-message");
+    const needBtn = document.getElementById("need-btn");
 
     function showMessage(text, ok) {
       msgEl.textContent = text;
       msgEl.className = ok ? "ok" : "err";
+    }
+
+    function showNeedMessage(text, ok) {
+      needMsgEl.textContent = text;
+      needMsgEl.className = ok ? "ok" : "err";
     }
 
     async function loadBundles() {
@@ -149,6 +174,41 @@
       needsEl.appendChild(card);
     }
 
+    async function postNeed() {
+      const shelterName = document.getElementById("need-shelter").value.trim();
+      const quantity = Number(document.getElementById("need-quantity").value);
+      if (!shelterName) {
+        showNeedMessage("Please enter the shelter name.", false);
+        return;
+      }
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1000) {
+        showNeedMessage("Enter a number of blankets between 1 and 1000.", false);
+        return;
+      }
+      needBtn.disabled = true;
+      needBtn.textContent = "Posting...";
+      try {
+        const res = await fetch(API_URL + "?type=needs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ shelterName, quantity })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          showNeedMessage("Posted: " + shelterName + " needs " + quantity + " blankets.", true);
+          document.getElementById("need-shelter").value = "";
+          document.getElementById("need-quantity").value = "";
+          await loadNeeds();
+        } else {
+          showNeedMessage(data.error || "Something went wrong.", false);
+        }
+      } catch (e) {
+        showNeedMessage("Could not reach the server.", false);
+      }
+      needBtn.disabled = false;
+      needBtn.textContent = "Post need";
+    }
+
     async function claim(bundleId) {
       const volunteer = document.getElementById("volunteer").value.trim();
       if (!volunteer) {
@@ -173,6 +233,7 @@
       loadBundles();
     }
 
+    needBtn.addEventListener("click", postNeed);
     loadNeeds();
     loadBundles();
   </script>
