@@ -4,7 +4,7 @@ Winter Hacks 2026 project, built solo on AWS.
 
 **Live demo:** https://blanket-run-cxckr3.amplify.app
 
-**Demo video:** _add the YouTube link here before submitting_
+**Demo video:** https://youtu.be/2Ye5KsRCO5w
 
 ## The problem
 
